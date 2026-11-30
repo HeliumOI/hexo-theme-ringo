@@ -1,9 +1,9 @@
 {
   "name": "hexo-theme-ringo",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "A simple, concise, and fast theme for Hexo",
   "scripts": {
-    "test": "hexo g"
+    "test": "node test/smoke.cjs"
   },
   "repository": {
     "type": "git",

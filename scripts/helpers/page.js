@@ -18,5 +18,5 @@ hexo.extend.helper.register('page_title', function (page = null) {
         title = `${this.__('tag')}: ${page.tag}`;
     }
 
-    return [title, hexo.config.title].filter((str) => typeof (str) !== 'undefined' && str.trim() !== '').join(' - ');
+    return [title, hexo.config.title].filter((str) => str != null && String(str).trim() !== '').join(' - ');
 });
