@@ -21,24 +21,48 @@ jobs:
           node-version: ${{ matrix.node }}
       - run: npm test
 
-  release-0-1-1:
+  install-guide:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: bash test/install-guide.sh
+
+  release-0-1-2:
     if: github.event_name == 'push' && github.ref == 'refs/heads/master'
-    needs: smoke
+    needs: [smoke, install-guide]
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
       - uses: actions/checkout@v4
-      - name: Publish the verified 0.1.1 compatibility release
+      - name: Publish verified documentation release
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           RELEASE_COMMIT: ${{ github.sha }}
         run: |
           set -eu
-          test "$(node -p "require('./package.json').version")" = '0.1.1' || exit 0
-          if gh release view 0.1.1 >/dev/null 2>&1; then
-            echo 'Release 0.1.1 already exists.'
-            exit 0
+          test "$(node -p "require('./package.json').version")" = '0.1.2' || exit 0
+          if ! gh release view 0.1.2 >/dev/null 2>&1; then
+            gh release create 0.1.2 --target "$RELEASE_COMMIT" --title '0.1.2' --notes 'Expanded Chinese installation and usage guide, including fresh Hexo setup, configuration, content pages, preview, deployment, upgrades and troubleshooting. Validated by static site smoke tests and README installation and HTTP preview tests.'
           fi
-          gh release create 0.1.1 --target "$RELEASE_COMMIT" --title '0.1.1' --notes 'Hexo 8 compatibility maintenance release. Updates syntax highlighter configuration and renderer installation instructions, fixes lazy loading, standalone pages and category paths, and adds a default MathJax CDN. Static site smoke tests pass on Hexo 8.1.2 with Node.js 22 and 24.'
+      - name: Remove merged documentation branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RELEASE_COMMIT: ${{ github.sha }}
+        run: |
+          set -eu
+          branch='fix/readme-installation-guide'
+          if head="$(gh api "repos/$GH_REPO/git/ref/heads/$branch" --jq .object.sha 2>/dev/null)"; then
+            status="$(gh api "repos/$GH_REPO/compare/$head...$RELEASE_COMMIT" --jq .status)"
+            if [ "$status" = ahead ] || [ "$status" = identical ]; then
+              gh api --method DELETE "repos/$GH_REPO/git/refs/heads/$branch"
+            else
+              echo 'Refusing to remove unmerged branch' >&2
+              exit 1
+            fi
+          fi
